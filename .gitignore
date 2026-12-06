@@ -9,3 +9,6 @@ __pycache__/
 .DS_Store
 /data/
 compose.override.yaml
+.coverage
+/target/
+/.metrics/

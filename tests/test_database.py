@@ -1,3 +1,4 @@
+import sqlite3
 from importlib import resources
 from pathlib import Path
 
@@ -67,6 +68,28 @@ async def test_transaction_rolls_back_on_error(tmp_path: Path, open_database) ->
             raise RuntimeError("boom")
 
     assert await database.fetch_all("SELECT * FROM a") == []
+
+
+async def test_failed_commit_does_not_block_later_writes(
+    tmp_path: Path, open_database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    migrations = write_migrations(tmp_path / "m", "CREATE TABLE a (id INTEGER);")
+    database = await open_database(migrations)
+    execute = database.connection.execute
+
+    async def disk_full_on_commit(sql: str, *args: object) -> object:
+        if sql == "COMMIT":
+            monkeypatch.undo()
+            raise sqlite3.OperationalError("database or disk is full")
+        return await execute(sql, *args)
+
+    monkeypatch.setattr(database.connection, "execute", disk_full_on_commit)
+    with pytest.raises(sqlite3.OperationalError):
+        await database.execute("INSERT INTO a VALUES (1)")
+
+    await database.execute("INSERT INTO a VALUES (2)")
+
+    assert [row["id"] for row in await database.fetch_all("SELECT id FROM a")] == [2]
 
 
 async def test_foreign_keys_are_enforced(tmp_path: Path, open_database) -> None:

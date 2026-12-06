@@ -12,7 +12,7 @@ Ce guide va de zéro à un bot qui tourne 24 h/24. Aucune connaissance en progra
 6. [Lancer le bot](#6-lancer-le-bot)
 7. [Premiers pas sur Discord](#7-premiers-pas-sur-discord)
 8. [Les commandes](#8-les-commandes)
-9. [Mettre à jour et sauvegarder](#9-mettre-à-jour-et-sauvegarder)
+9. [Exploiter le bot au quotidien](#9-exploiter-le-bot-au-quotidien)
 10. [Remplacer l'ancien bot (V1)](#10-remplacer-lancien-bot-v1)
 11. [Dépannage](#11-dépannage)
 
@@ -94,6 +94,9 @@ nano .env
 
 Le fichier `.env` contient tes secrets : il n'est jamais envoyé sur GitHub ni copié dans l'image Docker. Une ligne vide après le `=` veut dire « non configuré ».
 
+- `.env.example` contient déjà les identifiants du serveur Mingati. Pour un autre serveur, remplace **tous** les identifiants : sinon le bot logue `Bot is not a member of guild …` et rien ne marche.
+- Une variable mal orthographiée est ignorée sans message d'erreur : le réglage garde sa valeur par défaut. En cas de doute, compare avec `.env.example`.
+
 ### Obligatoire
 
 | Variable | Valeur |
@@ -110,15 +113,14 @@ Le fichier `.env` contient tes secrets : il n'est jamais envoyé sur GitHub ni c
 | `CHANNEL_WHO_PLAYS_ID` | Où publier les cartes `/jouer` (sinon : le salon où la commande est tapée) |
 | `CHANNEL_FREE_GAMES_ID` | Où annoncer les jeux gratuits (sans lui : pas d'annonces) |
 | `CHANNEL_CHAT_ID` | Où Billy souhaite la bienvenue |
-| `CHANNEL_GAMING_ID` | Réservé, pas encore utilisé |
-| `ROLE_STAFF_ID`, `ROLE_MODERATOR_ID` | Rôles autorisés à utiliser les commandes « staff » |
+| `ROLE_STAFF_ID`, `ROLE_MODERATOR_ID` | Rôles autorisés à utiliser les commandes « staff ». **Remplis au moins `ROLE_STAFF_ID`** : sans lui, personne ne peut lancer `/bot status`, `/mingati`, `/freegames` ni `/server add`, pas même un administrateur du serveur |
 
 ### Billy (IA)
 
 | Variable | Valeur |
 |---|---|
-| `LLM_PROVIDER` | `groq` (par défaut) ou `gemini` |
-| `LLM_MODEL` | `qwen/qwen3.8-27b` pour Groq (par défaut), par exemple `gemini-3.8-flash` pour Gemini |
+| `LLM_PROVIDER` | `groq` (par défaut) ou `gemini`. La clé remplie doit être celle de ce fournisseur |
+| `LLM_MODEL` | **Obligatoire pour Billy**, aucun défaut : `.env.example` propose `qwen/qwen3.8-27b` pour Groq ; par exemple `gemini-3.8-flash` pour Gemini |
 | `GROQ_API_KEY` | Clé gratuite sur <https://console.groq.com/keys> |
 | `GEMINI_API_KEY` | Clé gratuite sur <https://aistudio.google.com/apikey> |
 | `BLAGUES_API_TOKEN` | Token gratuit sur <https://www.blagues-api.fr> pour `/blague` |
@@ -128,7 +130,7 @@ Le fichier `.env` contient tes secrets : il n'est jamais envoyé sur GitHub ni c
 | Groq | 30 requêtes par minute, 1 000 par jour ([doc](https://console.groq.com/docs/rate-limits)) |
 | Gemini | Quotas affichés dans AI Studio ([doc](https://ai.google.dev/gemini-api/docs/rate-limits)) |
 
-Billy se limite lui-même à une question toutes les 20 s par membre et à 300 appels par jour pour tout le serveur : il reste dans le gratuit. Sans clé IA, `/billy` répond qu'il dort ; `/blague` et la bienvenue marchent quand même.
+Billy se limite lui-même à une question toutes les 20 s par membre et à 300 questions par jour pour tout le serveur (`/billy`, `@Billy` et le bouton du hub) : il reste dans le gratuit. Le compteur repart à zéro à minuit UTC et à chaque redémarrage. `/blague` et la bienvenue appellent aussi l'IA, hors de ce compteur. Sans clé IA, `/billy` répond qu'il dort ; `/blague` et la bienvenue marchent quand même, avec des phrases toutes faites.
 
 ### Options (désactivées par défaut)
 
@@ -168,7 +170,9 @@ Tu dois voir `Synced … slash commands` puis `Connected as …`. `Ctrl+C` pour 
 
 ## 7. Premiers pas sur Discord
 
-1. **`/bot status`** (staff) : affiche d'un coup ce qui est configuré, ce qui manque et la dernière erreur éventuelle.
+Ces commandes sont réservées au rôle `ROLE_STAFF_ID` : donne-le-toi d'abord.
+
+1. **`/bot status`** (staff) : version, temps depuis le démarrage, latence, état de la base, dernière vérification des jeux gratuits, services branchés (IA, blagues, boutiques, types de serveurs) et dernière erreur. Il n'affiche pas les salons ni les rôles configurés.
 2. **`/mingati`** (staff) : dans le salon de ton choix, publie le panneau permanent « Qu'est-ce qu'on fait ? ».
 3. **`/server add`** (staff) : ajoute le serveur Minecraft du groupe, par exemple `nom:Survie adresse:mc.exemple.fr`.
 4. Rejoins le salon « Créer un vocal » pour tester la création de salon.
@@ -198,22 +202,136 @@ Bon à savoir :
 
 - Un vocal temporaire s'efface quand il n'y a plus personne. Si son propriétaire part, un autre membre présent en hérite.
 - Les jeux gratuits sont vérifiés toutes les 2 heures, et `/freegames refresh` force une vérification immédiate. Chaque jeu gratuit est annoncé une fois, y compris ceux déjà gratuits au premier lancement. Sur GOG, les giveaways de la page d'accueil sont détectés.
-- Chaque annonce reprend le logo et la couleur de sa boutique. Le bot utilise les emojis du serveur nommés `epic_games`, `steam` et `gog` s'ils existent (sinon un emoji standard) : il les retrouve par leur nom, donc tu peux changer leur image sans toucher au bot. Après avoir renommé un emoji, redémarre le bot.
+- Chaque annonce reprend le logo et la couleur de sa boutique (« 🎮 Nouveau jeu gratuit sur **Steam** ! » suivi du logo). Le bot cherche les emojis nommés `epic_games`, `steam` et `gog` parmi ses propres emojis (Developer Portal → ton application → **Emojis**), puis parmi ceux du serveur ; sinon il met un emoji standard.
+- Les cartes `/jouer` affichent les emojis du bot nommés `playstation`, `xbox` et `nintendo_switch` (seulement ceux du bot), sinon un emoji standard.
+- Le bot retrouve les emojis par leur nom au démarrage : tu peux changer leur image sans toucher au code. Après avoir ajouté ou renommé un emoji, redémarre le bot.
+- Anti-spam : `/blague` une fois toutes les 10 s par membre, les petits jeux (`/dé`, `/8ball`…) toutes les 3 s.
 - Les cartes `/jouer` disparaissent à la fin de la session (3 h par défaut).
 
-## 9. Mettre à jour et sauvegarder
+## 9. Exploiter le bot au quotidien
+
+Toutes les commandes se lancent dans le dossier du bot (celui du `git clone`).
+
+### Commandes courantes
 
 | Action | Commande |
 |---|---|
-| Voir les logs | `docker compose logs -f` |
+| Voir les logs en direct | `docker compose logs -f --tail 100` |
+| Voir seulement les erreurs | `docker compose logs --no-log-prefix \| grep -E "ERROR\|CRITICAL"` |
+| Mémoire et processeur utilisés | `docker stats --no-stream mingati-bot` |
 | Redémarrer | `docker compose restart` |
-| Mettre à jour | `git pull && docker compose up -d --build` |
+| Appliquer une modification de `.env` | `docker compose up -d --force-recreate` (un simple `restart` ne relit pas `.env`, [doc Docker](https://docs.docker.com/reference/cli/docker/compose/restart/)) |
 | Arrêter | `docker compose down` |
-| Sauvegarder la base | `docker compose stop && cp data/mingati.db data/mingati.db.bak && docker compose start` |
 
-Toutes les données (vocaux, sessions, jeux déjà annoncés, serveurs suivis) tiennent dans le seul fichier `data/mingati.db`. C'est lui qu'il faut sauvegarder.
+Les logs sont plafonnés à 30 Mo (3 fichiers de 10 Mo, compressés) : les plus anciens sont effacés au fur et à mesure. La dernière erreur reste visible dans `/bot status` jusqu'au prochain redémarrage.
 
-Astuce : sur un Pi, une clé USB ou un petit SSD est plus robuste qu'une carte SD sur la durée. Le bot limite déjà ses écritures (SQLite en mode WAL, logs plafonnés à 30 Mo).
+### Mettre à jour
+
+Une mise à jour peut ajouter une migration de base de données, sans retour arrière possible : on sauvegarde donc la base juste avant.
+
+```bash
+git pull --ff-only
+docker compose build
+docker compose stop
+cp data/mingati.db data/mingati.db.avant-maj
+docker compose up -d
+docker image prune -f
+docker compose logs -f --tail 50
+```
+
+- `docker compose build` construit la nouvelle image pendant que l'ancienne tourne encore : le bot n'est arrêté que quelques secondes.
+- `docker image prune -f` supprime l'image précédente (environ 180 Mo), sans toucher à celle en service.
+- Dans les logs, attends `Synced … slash commands` puis `Connected as …`.
+
+Si la nouvelle version pose problème, reviens en arrière :
+
+```bash
+git log --first-parent --oneline -5  # repère la version d'avant la mise à jour (2e ligne)
+docker compose stop
+rm -f data/mingati.db-wal data/mingati.db-shm
+cp data/mingati.db.avant-maj data/mingati.db
+git checkout <commit>
+docker compose up -d --build
+```
+
+Pour revenir ensuite sur la version normale : `git switch main && git pull --ff-only`, puis la mise à jour ci-dessus.
+
+### Sauvegarder et restaurer
+
+Toutes les données (vocaux, sessions, jeux déjà annoncés, serveurs suivis, position du hub) tiennent dans le dossier `data/`, et la configuration dans `.env`. La sauvegarde prend les deux, avec quelques secondes d'arrêt :
+
+```bash
+mkdir -p ~/mingati-backups
+docker compose stop
+tar czf ~/mingati-backups/mingati-$(date +%F).tgz data .env
+docker compose start
+chmod 600 ~/mingati-backups/*.tgz
+```
+
+L'archive contient le token du bot et les clés d'API : `chmod 600` la rend lisible par toi seul. Garde une copie hors du Pi (clé USB, autre ordinateur) : une carte SD finit par lâcher. Si une commande répond « Permission denied », ajoute `sudo` devant.
+
+Restauration sur la même machine :
+
+```bash
+docker compose stop
+rm -f data/mingati.db data/mingati.db-wal data/mingati.db-shm
+tar xzf ~/mingati-backups/mingati-AAAA-MM-JJ.tgz data
+sudo chown -R 1000:1000 data
+docker compose start
+```
+
+Restauration sur une nouvelle machine (Docker et Git installés, section 1) :
+
+```bash
+git clone https://github.com/TheSawkit/mingati_bot.git
+cd mingati_bot
+tar xzf /chemin/vers/mingati-AAAA-MM-JJ.tgz
+sudo chown -R 1000:1000 data
+docker compose up -d --build
+```
+
+`tar xzf` recrée `data/` et `.env` dans le dossier du bot.
+
+### Lire la base de données
+
+L'image du bot ne contient pas d'outil SQLite. Sur le Pi, installe-le une fois (`sudo apt install sqlite3`), puis ouvre une **copie** issue d'une sauvegarde, jamais la base en service :
+
+```bash
+mkdir -p /tmp/mingati && tar xzf ~/mingati-backups/mingati-AAAA-MM-JJ.tgz -C /tmp/mingati data
+sqlite3 /tmp/mingati/data/mingati.db
+```
+
+Dans `sqlite3` : `.tables` liste les tables, `SELECT * FROM temporary_voice_channels;` affiche les vocaux suivis, `.quit` pour sortir. Le rôle de chaque table est décrit dans [ARCHITECTURE.md](../ARCHITECTURE.md#base-de-données).
+
+### Surveiller le disque
+
+Si le disque est plein, SQLite ne peut plus écrire. Le bot crée alors le salon vocal, ne peut pas l'enregistrer, le supprime aussitôt et logue `database or disk is full` : pour les membres, « Créer un vocal » ne fait plus rien.
+
+| Question | Commande |
+|---|---|
+| Combien de place reste-t-il ? | `df -h /` |
+| Combien prend Docker (images, conteneurs, cache) ? | `docker system df` |
+| Quel conteneur a les plus gros logs ? | `sudo sh -c 'du -sh /var/lib/docker/containers/*' \| sort -h \| tail -5` |
+| Combien prend le journal du système ? | `journalctl --disk-usage` |
+| Libérer les images inutiles | `docker image prune -f` |
+
+Les autres conteneurs du Pi doivent aussi avoir des logs plafonnés : par défaut, Docker ne fait **aucune** rotation (driver `json-file`), et un seul conteneur bavard peut remplir le disque. Pour plafonner tous les conteneurs :
+
+1. Ouvre `/etc/docker/daemon.json` (`sudo nano /etc/docker/daemon.json`). S'il n'existe pas, crée-le avec exactement ce contenu ; s'il existe, ajoute la ligne `"log-driver"` à l'intérieur des accolades, séparée des autres par une virgule :
+
+   ```json
+   {
+     "log-driver": "local",
+     "dns": ["1.1.1.1", "1.0.0.1"]
+   }
+   ```
+
+   `"log-driver": "local"` fait tourner et compresse les logs (100 Mo maximum par conteneur). `"dns"` est le correctif Pi-hole de la section 11 ; retire cette ligne (et la virgule de la ligne d'avant) si tu n'en as pas besoin.
+2. Vérifie le fichier : `python3 -m json.tool /etc/docker/daemon.json` doit l'afficher sans erreur. Un fichier invalide empêche Docker de redémarrer, et tous les conteneurs restent arrêtés.
+3. Redémarre Docker : `sudo systemctl restart docker`.
+4. Recrée chaque conteneur, dans son dossier : `docker compose up -d --force-recreate`. Le réglage ne s'applique qu'aux conteneurs créés ensuite.
+
+Astuce : sur un Pi, une clé USB ou un petit SSD est plus robuste qu'une carte SD sur la durée. Le bot limite déjà ses écritures (SQLite en mode WAL, logs compressés et plafonnés à 30 Mo).
 
 ## 10. Remplacer l'ancien bot (V1)
 
@@ -236,15 +354,19 @@ Le jour de la bascule, sur la machine qui héberge la V1 :
 | `A privileged intent is enabled in code...` | Option activée sans cocher son intent | Cocher l'intent dans *Bot → Privileged Gateway Intents* |
 | `Bot is not a member of guild ...` | Mauvais `DISCORD_GUILD_ID` ou bot pas invité | Vérifier l'identifiant, réinviter le bot |
 | Les commandes `/` n'apparaissent pas | Scope `applications.commands` oublié | Réinviter le bot avec les deux scopes (étape 3) |
-| `PermissionError` sur `data/` | Dossier `data` créé par root | `sudo chown -R 1000:1000 data` |
-| `unable to open database file` | Dossier `data/` absent | `mkdir -p data` |
-| Toutes les commandes échouent (« L'application ne répond plus »), log `Interaction … expired before the bot answered` | DNS lent dans le conteneur (≈ 4 s par requête, Discord n'en laisse que 3). Cas typique : un **Pi-hole** sur la même machine. Les conteneurs l'interrogent via l'adresse de l'hôte, et ce détour par un port publié (*hairpin*) n'aboutit pas | Donner un DNS public à tous les conteneurs : ajouter `"dns": ["1.1.1.1", "1.0.0.1"]` dans `/etc/docker/daemon.json`, puis `sudo systemctl restart docker`. Pour le bot seul : `compose.override.yaml` à côté de `compose.yaml` avec `services: {mingati-bot: {dns: [1.1.1.1, 1.0.0.1]}}`, puis `docker compose up -d` |
+| `unable to open database file` | Le dossier `data/` n'appartient pas à l'utilisateur du bot (UID 1000) : créé par root, ou par Docker lui-même s'il manquait au premier lancement | `sudo chown -R 1000:1000 data`, puis `docker compose up -d` |
+| Toutes les commandes échouent (« L'application ne répond plus »), log `Interaction … expired before the bot answered` | DNS lent dans le conteneur (≈ 4 s par requête, Discord n'en laisse que 3). Cas typique : un **Pi-hole** sur la même machine. Les conteneurs l'interrogent via l'adresse de l'hôte, et ce détour par un port publié (*hairpin*) n'aboutit pas | Donner un DNS public à tous les conteneurs : la ligne `"dns"` de `/etc/docker/daemon.json`, montrée dans [Surveiller le disque](#surveiller-le-disque), puis `sudo systemctl restart docker`. Pour le bot seul : `compose.override.yaml` à côté de `compose.yaml` avec `services: {mingati-bot: {dns: [1.1.1.1, 1.0.0.1]}}`, puis `docker compose up -d` |
 | Rien ne se passe en rejoignant « Créer un vocal » | Identifiant du salon absent ou faux | Vérifier `CHANNEL_CREATE_VOICE_*_ID` ; le log de démarrage signale un salon introuvable |
 | « Il me manque des permissions Discord » en verrouillant ou invitant | `Manage Roles` absent | Donner `Manage Roles` au rôle du bot, placé en bas de la liste |
 | Vocal créé mais membre pas déplacé | `Move Members` ou `Connect` absent sur la catégorie | Vérifier les permissions du rôle du bot sur la catégorie |
+| « Créer un vocal » ne fait plus rien, log `database or disk is full` | Disque plein : la base ne peut plus écrire | [Surveiller le disque](#surveiller-le-disque) : trouver ce qui remplit le disque, libérer de la place, puis `docker compose restart` |
 | Aucun jeu gratuit annoncé | `CHANNEL_FREE_GAMES_ID` absent, ou aucun jeu gratuit en ce moment (fréquent sur Steam et GOG) | `/freegames status` : chaque source indique combien de jeux elle a trouvés |
 | `/game-night` refusé | `Create Events` absent | Ajouter la permission au rôle du bot |
 | Le renommage d'un vocal échoue | Discord limite fortement les renommages de salon | Attendre quelques minutes |
-| Billy dit qu'il dort | `LLM_MODEL` ou la clé IA manquant | Remplir la section Billy de `.env` |
+| Billy dit qu'il dort, log `AI disabled` | `LLM_MODEL` vide, ou pas de clé pour le fournisseur choisi dans `LLM_PROVIDER` | Remplir la section Billy de `.env`, puis `docker compose up -d --force-recreate` |
+| « Cette commande est réservée au staff » alors que tu es admin | `ROLE_STAFF_ID` vide, ou tu n'as pas ce rôle | Remplir `ROLE_STAFF_ID`, te donner le rôle, puis `docker compose up -d --force-recreate` |
+| Une modification de `.env` n'a aucun effet | `docker compose restart` ne relit pas `.env`, ou la variable est mal orthographiée (ignorée sans erreur) | `docker compose up -d --force-recreate` ; comparer les noms avec `.env.example` |
+| Emojis standards au lieu des logos, log `Could not load the bot's emojis` | Discord injoignable au démarrage, ou emoji absent ou mal nommé | Vérifier les noms dans le Developer Portal (section 8), puis `docker compose restart` |
+| `Migration name must look like 0001_snake_case.sql` ou `Migrations must be numbered contiguously` | Un fichier de `src/mingati/migrations/` est mal nommé ou un numéro manque | Nommer le fichier `NNNN_description.sql` (minuscules, chiffres, `_`) avec le numéro suivant |
 | Message `PyNaCl is not installed` dans les logs | Normal : le bot ne joue pas de son | Rien à faire |
 | Le bot ne revient pas après un redémarrage du Pi | Docker ne démarre pas au boot | `sudo systemctl enable docker` |

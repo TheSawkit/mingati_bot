@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     role_staff_id: int | None = None
     role_moderator_id: int | None = None
 
-    llm_provider: Literal["gemini", "groq"] = "gemini"
+    llm_provider: Literal["gemini", "groq"] = "groq"
     llm_model: str = ""
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None

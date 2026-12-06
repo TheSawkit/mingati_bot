@@ -426,6 +426,19 @@ async def test_session_room_reuses_the_owner_room(service, guild, trigger) -> No
     assert len(guild.created) == 1
 
 
+async def test_session_room_replaces_an_owner_room_deleted_while_offline(
+    service, guild, trigger
+) -> None:
+    owner = guild.add_member("Alice")
+    await service.store.add(VoiceRoom(999, guild.id, owner.id, trigger.id))
+
+    room, created = await service.open_session_room(owner, trigger, "🎮 Valorant", [], 4)
+
+    assert created
+    assert await service.store.get(999) is None
+    assert await service.store.get(room.channel_id) == room
+
+
 async def test_session_room_moves_an_owner_already_in_voice(service, guild, trigger) -> None:
     owner = guild.add_member("Alice")
     owner.connect_to(guild.add_voice_channel("Général"))

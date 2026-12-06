@@ -259,6 +259,8 @@ class VoiceRoomService:
             if existing and isinstance(channel, discord.VoiceChannel):
                 await self._grant_access(channel, guests)
                 return existing, False
+            if existing:
+                await self.store.delete(existing.channel_id)
 
             room, channel = await self._create_room(
                 owner, trigger, validate_name(name), guests, validate_limit(user_limit)

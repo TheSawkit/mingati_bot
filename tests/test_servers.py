@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 import pytest
 from mcstatus import JavaServer
 
+from mingati.cogs.servers import Servers
 from mingati.database import Database
 from mingati.errors import UserFacingError
 from mingati.providers.servers import OFFLINE, ServerStatus
@@ -107,3 +108,11 @@ def test_status_display() -> None:
         "*Bienvenue sur Mingati*",
     ]
     assert "/server add" in build_servers_embed([]).description
+
+
+def test_server_name_is_autocompleted_in_status_and_remove() -> None:
+    commands = {command.name: command for command in Servers.server.commands}
+
+    for name in ("status", "remove"):
+        nom = next(parameter for parameter in commands[name].parameters if parameter.name == "nom")
+        assert nom.autocomplete

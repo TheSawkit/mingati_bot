@@ -25,16 +25,6 @@ class Servers(commands.Cog):
             for kind, provider in self.service.providers.items()
         ]
 
-    async def server_names(
-        self, interaction: discord.Interaction, current: str
-    ) -> list[app_commands.Choice[str]]:
-        servers = await self.service.list_servers(interaction.guild_id or 0)
-        return [
-            app_commands.Choice(name=server.name, value=server.name)
-            for server in servers
-            if current.casefold() in server.name.casefold()
-        ][:MAX_AUTOCOMPLETE]
-
     @server.command(name="status", description="État des serveurs de jeux")
     @app_commands.describe(nom="Un serveur précis (tous par défaut)")
     async def status(self, interaction: discord.Interaction, nom: str | None = None) -> None:
@@ -65,16 +55,16 @@ class Servers(commands.Cog):
         await interaction.response.send_message(f"🗑️ Serveur **{nom}** retiré.", ephemeral=True)
 
     @status.autocomplete("nom")
-    async def status_autocomplete(
-        self, interaction: discord.Interaction, current: str
-    ) -> list[app_commands.Choice[str]]:
-        return await self.server_names(interaction, current)
-
     @remove.autocomplete("nom")
-    async def remove_autocomplete(
+    async def server_names(
         self, interaction: discord.Interaction, current: str
     ) -> list[app_commands.Choice[str]]:
-        return await self.server_names(interaction, current)
+        servers = await self.service.list_servers(interaction.guild_id or 0)
+        return [
+            app_commands.Choice(name=server.name, value=server.name)
+            for server in servers
+            if current.casefold() in server.name.casefold()
+        ][:MAX_AUTOCOMPLETE]
 
     @add.autocomplete("type")
     async def kind_autocomplete(

@@ -5,6 +5,8 @@ services:
     container_name: mingati-bot
     env_file: .env
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     volumes:
       - ./data:/app/data
     logging:

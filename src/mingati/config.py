@@ -30,7 +30,6 @@ class Settings(BaseSettings):
     discord_guild_id: int
 
     channel_chat_id: int | None = None
-    channel_gaming_id: int | None = None
     channel_who_plays_id: int | None = None
     channel_free_games_id: int | None = None
 

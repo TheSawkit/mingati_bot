@@ -91,7 +91,8 @@ class FreeGames(commands.Cog):
             raise UserFacingError("Le bot n'est pas encore prêt, réessaie dans un instant.")
 
         async def publish(game: FreeGame) -> int:
-            logo = find_logo(channel.guild.emojis, platform_style(game.source))
+            emojis = [*self.bot.app_emojis.values(), *channel.guild.emojis]
+            logo = find_logo(emojis, platform_style(game.source))
             announcement = build_announcement(game, logo)
             message = await channel.send(
                 content=announcement.content, embed=announcement.embed, view=announcement.view

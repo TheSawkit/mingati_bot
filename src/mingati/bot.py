@@ -91,14 +91,25 @@ class MingatiBot(commands.Bot):
         )
         self.media = MediaService(self.tmdb)
         self.http_session: aiohttp.ClientSession | None = None
+        self.app_emojis: dict[str, discord.Emoji] = {}
         self.started_at = datetime.now(UTC)
 
     @property
     def guild_object(self) -> discord.Object:
         return discord.Object(id=self.settings.discord_guild_id)
 
+    async def load_app_emojis(self) -> None:
+        """Index the bot's own emojis by name once; unicode fallbacks are used if Discord fails."""
+        try:
+            emojis = await self.fetch_application_emojis()
+        except discord.HTTPException:
+            log.warning("Could not load the bot's emojis, using unicode fallbacks", exc_info=True)
+            return
+        self.app_emojis = {emoji.name: emoji for emoji in emojis}
+
     async def setup_hook(self) -> None:
         self.http_session = create_http_session()
+        await self.load_app_emojis()
         for extension in EXTENSIONS:
             await self.load_extension(extension)
         self.tree.copy_global_to(guild=self.guild_object)

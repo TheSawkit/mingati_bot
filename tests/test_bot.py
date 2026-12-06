@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
+import discord
 import pytest
 from discord import app_commands
 from discord.ext import commands
@@ -15,6 +16,8 @@ from mingati.errors import UserFacingError
 from mingati.interactions import describe_error
 from mingati.utils.logging import LastErrorHandler
 from mingati.utils.permissions import has_any_role
+
+from fakes import http_error
 
 
 def test_intents_are_least_privilege_by_default() -> None:
@@ -130,6 +133,42 @@ async def test_background_loops_survive_a_failing_run(
         await getattr(cog, loop_name)()
 
     assert any(record.levelno == logging.ERROR for record in caplog.records)
+
+
+async def test_bot_emojis_are_loaded_by_name_once(tmp_path: Path) -> None:
+    bot = MingatiBot(
+        Settings(discord_token="t", discord_guild_id=1),
+        Database(tmp_path / "db.sqlite"),
+        LastErrorHandler(),
+    )
+    steam = SimpleNamespace(name="steam")
+
+    async def application_emojis() -> list[SimpleNamespace]:
+        return [steam]
+
+    bot.fetch_application_emojis = application_emojis
+    await bot.load_app_emojis()
+
+    assert bot.app_emojis == {"steam": steam}
+
+
+async def test_unreachable_bot_emojis_fall_back_to_unicode(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    bot = MingatiBot(
+        Settings(discord_token="t", discord_guild_id=1),
+        Database(tmp_path / "db.sqlite"),
+        LastErrorHandler(),
+    )
+
+    async def discord_down() -> None:
+        raise http_error(discord.DiscordServerError, 503)
+
+    bot.fetch_application_emojis = discord_down
+    await bot.load_app_emojis()
+
+    assert bot.app_emojis == {}
+    assert any(record.exc_info for record in caplog.records)
 
 
 async def test_mentions_are_never_parsed_as_text_commands(tmp_path: Path) -> None:

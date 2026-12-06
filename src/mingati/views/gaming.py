@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import Protocol
 
 import discord
@@ -13,6 +14,17 @@ PLATFORMS = {
     "Mobile": "📱",
     "Cross-play": "🌐",
 }
+PLATFORM_EMOJI_NAMES = {
+    "PlayStation": "playstation",
+    "Xbox": "xbox",
+    "Switch": "nintendo_switch",
+}
+
+
+def platform_icon(platform: str, emojis: Mapping[str, object]) -> str:
+    """The bot's own emoji for this platform when it has one, else a unicode fallback."""
+    custom = emojis.get(PLATFORM_EMOJI_NAMES.get(platform, ""))
+    return str(custom) if custom else PLATFORMS.get(platform, "🎮")
 
 
 class SessionControls(Protocol):
@@ -21,9 +33,9 @@ class SessionControls(Protocol):
     async def open_voice(self, interaction: discord.Interaction) -> None: ...
 
 
-def build_session_embed(session: GamingSession) -> discord.Embed:
+def build_session_embed(session: GamingSession, emojis: Mapping[str, object]) -> discord.Embed:
     """'Qui joue ?' card; Discord timestamps render in each reader's own timezone."""
-    lines = [f"{PLATFORMS.get(session.platform, '🎮')} {session.platform}"]
+    lines = [f"{platform_icon(session.platform, emojis)} {session.platform}"]
     if session.mode:
         lines.append(f"🎯 {session.mode}")
     lines.append(f"🕘 <t:{session.starts_at}:t> (<t:{session.starts_at}:R>)")

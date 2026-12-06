@@ -145,7 +145,7 @@ async def test_card_lists_players_and_marks_full_sessions(service: GamingSession
     session = await service.create(planned(max_players=2, mode="Ranked"), NOW)
     full = await service.join(session.id, 11)
 
-    embed = build_session_embed(full)
+    embed = build_session_embed(full, {})
 
     assert embed.title == "🎮 Cyberpunk 2077"
     assert "👥 **2 / 2** — **Complet**" in embed.description
@@ -183,6 +183,19 @@ def test_plan_session_normalises_text() -> None:
     assert session.mode is None
 
 
+async def test_card_shows_the_bot_platform_emoji_or_a_fallback(
+    service: GamingSessionService,
+) -> None:
+    session = await service.create(planned(platform="PlayStation"), NOW)
+    emojis = {"playstation": "<:playstation:1553832748785868811>"}
+
+    with_logo = build_session_embed(session, emojis).description.splitlines()[0]
+    without_logo = build_session_embed(session, {}).description.splitlines()[0]
+
+    assert with_logo == "<:playstation:1553832748785868811> PlayStation"
+    assert without_logo == "🎮 PlayStation"
+
+
 async def test_deleted_voice_room_is_unlinked_from_its_session(
     service: GamingSessionService,
 ) -> None:
@@ -193,7 +206,7 @@ async def test_deleted_voice_room_is_unlinked_from_its_session(
 
     assert [s.id for s in unlinked] == [session.id]
     assert unlinked[0].voice_channel_id is None
-    assert "<#555>" not in build_session_embed(unlinked[0]).description
+    assert "<#555>" not in build_session_embed(unlinked[0], {}).description
     assert await service.detach_voice_channel(555) == []
 
 

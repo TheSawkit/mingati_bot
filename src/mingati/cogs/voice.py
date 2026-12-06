@@ -45,7 +45,11 @@ class Voice(commands.Cog):
         if guild is None:
             return
         cutoff = datetime.now(UTC) - UNUSED_ROOM_GRACE
-        removed = await self.service.sweep_unused(guild, cutoff)
+        try:
+            removed = await self.service.sweep_unused(guild, cutoff)
+        except Exception:
+            log.exception("Voice room sweep failed, retrying at the next run")
+            return
         if removed:
             log.info("Swept %d unused voice rooms", removed)
 

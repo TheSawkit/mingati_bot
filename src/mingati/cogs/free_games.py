@@ -57,6 +57,9 @@ class FreeGames(commands.Cog):
         except UserFacingError as error:
             log.warning("Free games refresh skipped: %s", error)
             return
+        except Exception:
+            log.exception("Free games refresh failed, retrying at the next run")
+            return
         log.info("Free games refreshed: %s", describe_report(report).replace("\n", " | "))
 
     @refresh_loop.before_loop

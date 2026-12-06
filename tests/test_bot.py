@@ -1,8 +1,12 @@
+import logging
+import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from discord import app_commands
+from discord.ext import commands
 
 from mingati.bot import EXTENSIONS, MingatiBot, build_intents
 from mingati.config import Settings
@@ -93,6 +97,39 @@ async def test_cogs_register_expected_commands_and_persistent_views(tmp_path: Pa
         }
         assert len(bot.persistent_views) == 3
         assert all(view.is_persistent() for view in bot.persistent_views)
+
+
+@pytest.mark.parametrize(
+    ("cog_name", "loop_name", "failing_job"),
+    [
+        ("FreeGames", "refresh_loop", lambda cog: (cog, "_refresh")),
+        ("Voice", "sweep_unused_rooms", lambda cog: (cog.service, "sweep_unused")),
+        ("Gaming", "expire_sessions", lambda cog: (cog.sessions, "expire")),
+    ],
+)
+async def test_background_loops_survive_a_failing_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    cog_name: str,
+    loop_name: str,
+    failing_job: Callable[[commands.Cog], tuple[object, str]],
+) -> None:
+    async def disk_full(*args: object) -> None:
+        raise sqlite3.OperationalError("database or disk is full")
+
+    settings = Settings(discord_token="t", discord_guild_id=1)
+    bot = MingatiBot(settings, Database(tmp_path / "db.sqlite"), LastErrorHandler())
+    async with bot:
+        for extension in EXTENSIONS:
+            await bot.load_extension(extension)
+        cog = bot.get_cog(cog_name)
+        monkeypatch.setattr(*failing_job(cog), disk_full)
+        monkeypatch.setattr(bot, "get_guild", lambda guild_id: SimpleNamespace(id=guild_id))
+
+        await getattr(cog, loop_name)()
+
+    assert any(record.levelno == logging.ERROR for record in caplog.records)
 
 
 async def test_mentions_are_never_parsed_as_text_commands(tmp_path: Path) -> None:

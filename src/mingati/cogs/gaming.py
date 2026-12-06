@@ -144,7 +144,11 @@ class Gaming(commands.Cog):
 
     @tasks.loop(minutes=1)
     async def expire_sessions(self) -> None:
-        expired = await self.sessions.expire(datetime.now(UTC), self._delete_card)
+        try:
+            expired = await self.sessions.expire(datetime.now(UTC), self._delete_card)
+        except Exception:
+            log.exception("Gaming session expiry failed, retrying at the next run")
+            return
         if expired:
             log.info("%d gaming sessions expired", expired)
 

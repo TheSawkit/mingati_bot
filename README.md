@@ -73,11 +73,12 @@ En résumé, avec [Docker](https://docs.docker.com/engine/install/) installé :
 git clone https://github.com/TheSawkit/mingati_bot.git
 cd mingati_bot
 cp .env.example .env
+nano .env                  # remplir le token Discord, les identifiants des salons… (détaillé dans le guide)
 mkdir -p data
 docker compose up -d --build
 ```
 
-Il faut ensuite remplir `.env` (token Discord, IDs des salons…) : c'est la partie détaillée dans le guide.
+Remplis `.env` **avant** le premier lancement : sans `DISCORD_TOKEN`, le bot s'arrête aussitôt et Docker le relance en boucle.
 
 ## Pour les développeurs
 
@@ -86,8 +87,8 @@ Il faut ensuite remplir `.env` (token Discord, IDs des salons…) : c'est la par
 | Langage | Python 3.12, [uv](https://docs.astral.sh/uv/) |
 | Discord | discord.py 2.7 (slash commands, boutons, modals) |
 | Données | SQLite (aiosqlite), migrations SQL versionnées |
-| IA | Tout fournisseur au format OpenAI : Groq par défaut, Gemini possible |
-| Qualité | Ruff, pytest, CI GitHub Actions (tests + image Docker amd64/arm64) |
+| IA | Groq (par défaut) ou Gemini, via leur API au format OpenAI |
+| Qualité | Ruff, pytest, CI GitHub Actions (tests + image Docker amd64/arm64), Dependabot |
 
 ```bash
 uv sync            # installe Python 3.12 et les dépendances exactes
@@ -97,16 +98,21 @@ uv run mingati     # lance le bot (avec un .env rempli)
 
 ```text
 src/mingati/
+├── __main__.py    point d'entrée : configuration, logs, base, bot
 ├── bot.py         démarrage et branchement des modules
+├── config.py      réglages lus dans .env
+├── database.py    accès SQLite et migrations
 ├── cogs/          commandes et événements Discord
-├── services/      règles métier, testables sans Discord
+├── services/      règles métier, testables sans réseau
 ├── providers/     APIs externes (boutiques, IA, blagues, serveurs de jeux)
-├── views/         boutons, menus, fenêtres
+├── views/         messages, boutons, menus, fenêtres
+├── utils/         logs, droits staff, nettoyage de texte
 └── migrations/    schéma SQLite
 ```
 
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** : installer l'environnement, règles du projet, recettes pas à pas pour ajouter une commande, une source de jeux gratuits, un jeu serveur…
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** : comment le bot est construit et pourquoi.
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** : comment le bot est construit et pourquoi, par où commencer la lecture du code, vocabulaire de discord.py.
+- **[docs/INSTALLATION.md](docs/INSTALLATION.md)** : héberger, mettre à jour, sauvegarder, dépanner.
 
 ## Licence
 

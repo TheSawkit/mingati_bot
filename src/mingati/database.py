@@ -25,9 +25,12 @@ def discover_migrations(directory: Traversable) -> list[tuple[int, str]]:
     """Return (version, sql) pairs sorted by version; versions must be contiguous from 1."""
     migrations: list[tuple[int, str]] = []
     for entry in directory.iterdir():
+        if not entry.name.endswith(".sql"):
+            continue
         match = MIGRATION_NAME.match(entry.name)
-        if match:
-            migrations.append((int(match.group(1)), entry.read_text(encoding="utf-8")))
+        if match is None:
+            raise DatabaseError(f"Migration name must look like 0001_snake_case.sql: {entry.name}")
+        migrations.append((int(match.group(1)), entry.read_text(encoding="utf-8")))
     migrations.sort()
 
     expected = list(range(1, len(migrations) + 1))

@@ -114,6 +114,14 @@ def test_gaps_in_migration_numbers_are_rejected(tmp_path: Path) -> None:
         discover_migrations(directory)
 
 
+def test_misnamed_migration_is_rejected_instead_of_skipped(tmp_path: Path) -> None:
+    directory = write_migrations(tmp_path / "m", "")
+    (directory / "0002_Add-Table.sql").write_text("CREATE TABLE forgotten (id INTEGER);")
+
+    with pytest.raises(DatabaseError, match="0002_Add-Table"):
+        discover_migrations(directory)
+
+
 async def test_every_packaged_migration_is_applied(open_database) -> None:
     database = await open_database()
 

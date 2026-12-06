@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -51,6 +52,20 @@ async def test_player_opens_a_room_shared_with_the_other_players(context) -> Non
     assert result.session.voice_channel_id == result.channel_id
     assert channel.overwrites[discord.Object(4242)].connect is True
     assert [guest.id for guest in result.guests] == [4242]
+
+
+async def test_players_opening_the_room_at_the_same_time_share_it(context) -> None:
+    guild, trigger, sessions, voice_rooms, host, session = context
+    friend = guild.add_member("Bob")
+    session = await sessions.join(session.id, friend.id)
+
+    first, second = await asyncio.gather(
+        open_session_voice(sessions, voice_rooms, session, host, trigger),
+        open_session_voice(sessions, voice_rooms, session, friend, trigger),
+    )
+
+    assert len(guild.created) == 1
+    assert first.channel_id == second.channel_id
 
 
 async def test_existing_room_is_reused(context) -> None:

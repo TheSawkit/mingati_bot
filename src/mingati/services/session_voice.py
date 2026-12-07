@@ -24,6 +24,17 @@ async def open_session_voice(
     trigger: discord.VoiceChannel | None,
 ) -> SessionVoice:
     """Give a gaming session its voice room: players only, reused when it already exists."""
+    async with sessions.voice_opening:
+        return await _open(sessions, voice_rooms, await sessions.get(session.id), actor, trigger)
+
+
+async def _open(
+    sessions: GamingSessionService,
+    voice_rooms: VoiceRoomService,
+    session: GamingSession,
+    actor: discord.Member,
+    trigger: discord.VoiceChannel | None,
+) -> SessionVoice:
     if actor.id not in session.member_ids:
         raise UserFacingError("Rejoins la session avant de créer son vocal.")
     existing = actor.guild.get_channel(session.voice_channel_id or 0)

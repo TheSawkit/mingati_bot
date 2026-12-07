@@ -35,14 +35,22 @@ class FakeVoiceChannel:
     user_limit: int = 0
     bitrate: int = 64000
     members: list["FakeMember"] = field(default_factory=list)
+    sent: list[dict[str, Any]] = field(default_factory=list)
     deleted: bool = False
     fail_delete: bool = False
+    fail_send: bool = False
     on_delete: Callable[[], object] | None = None
     id: int = field(default_factory=lambda: next(_ids))
 
     @property
     def __class__(self) -> type:
         return discord.VoiceChannel
+
+    async def send(self, **message: Any) -> SimpleNamespace:
+        if self.fail_send:
+            raise http_error(discord.Forbidden, 403)
+        self.sent.append(message)
+        return SimpleNamespace(id=next(_ids))
 
     async def edit(self, **changes: Any) -> None:
         for key, value in changes.items():

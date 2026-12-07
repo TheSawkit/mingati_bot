@@ -1,8 +1,15 @@
+import asyncio
 from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace
 
 import discord
 
+from mingati.bot import MingatiBot
+from mingati.config import Settings
+from mingati.database import Database
 from mingati.providers.games import FreeGame
+from mingati.utils.logging import LastErrorHandler
 from mingati.views.free_games import build_announcement, find_logo, platform_style
 
 ENDS = datetime(2026, 10, 1, 15, 0, tzinfo=UTC)
@@ -58,9 +65,8 @@ async def test_announcement_uses_the_store_logo_everywhere() -> None:
     announcement = build_announcement(epic_game(), logo)
     embed = announcement.embed
 
-    assert (
-        announcement.content == f"<:epic_games:{EPIC_ID}> Nouveau jeu gratuit sur **Epic Games** !"
-    )
+    expected = f"🎮 Nouveau jeu gratuit sur **Epic Games** ! <:epic_games:{EPIC_ID}>"
+    assert announcement.content == expected
     assert embed.author.name == "Epic Games"
     assert embed.author.icon_url == f"https://cdn.discordapp.com/emojis/{EPIC_ID}.png"
     assert embed.title == "Astrea Six Sided Oracles"
@@ -82,10 +88,42 @@ async def test_announcement_without_logo_or_end_date_stays_readable() -> None:
         epic_game(source="steam", ends_at=None, image_url=None), logo=None
     )
 
-    assert announcement.content.startswith(platform_style("steam").fallback_emoji)
+    assert announcement.content == "🎮 Nouveau jeu gratuit sur **Steam** !"
     assert announcement.embed.author.icon_url is None
     assert "non communiquée" in announcement.embed.fields[0].value
     assert announcement.embed.image.url is None
+
+
+async def test_announcement_uses_the_bot_own_emojis(tmp_path: Path) -> None:
+    sent: list[str] = []
+
+    class FakeTextChannel:
+        guild = SimpleNamespace(emojis=[])
+
+        @property
+        def __class__(self) -> type:
+            return discord.TextChannel
+
+        async def send(self, content: str, **parts: object) -> SimpleNamespace:
+            sent.append(content)
+            return SimpleNamespace(id=1)
+
+    settings = Settings(discord_token="t", discord_guild_id=1, channel_free_games_id=2)
+    bot = MingatiBot(settings, Database(tmp_path / "db.sqlite"), LastErrorHandler())
+    async with bot:
+        await bot.load_extension("mingati.cogs.free_games")
+        cog = bot.get_cog("FreeGames")
+        bot.http_session = SimpleNamespace(close=lambda: asyncio.sleep(0))
+        bot.get_channel = lambda channel_id: FakeTextChannel()
+        bot.app_emojis = {emoji.name: emoji for emoji in SERVER_EMOJIS}
+
+        async def refresh(http: object, publish, now: datetime) -> None:
+            await publish(epic_game())
+
+        cog.service.refresh = refresh
+        await cog._refresh()
+
+    assert sent == [f"🎮 Nouveau jeu gratuit sur **Epic Games** ! <:epic_games:{EPIC_ID}>"]
 
 
 async def test_fallback_button_emoji_is_a_plain_unicode_emoji() -> None:

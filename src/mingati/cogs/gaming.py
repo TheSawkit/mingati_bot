@@ -79,7 +79,7 @@ class Gaming(commands.Cog):
         try:
             message = await channel.send(
                 content=f"🎯 **{interaction.user.display_name}** cherche des joueurs !",
-                embed=build_session_embed(session),
+                embed=build_session_embed(session, self.bot.app_emojis),
                 view=self.view,
             )
         except discord.HTTPException:
@@ -93,14 +93,16 @@ class Gaming(commands.Cog):
     async def join(self, interaction: discord.Interaction) -> None:
         session = await self._session_of(interaction)
         updated = await self.sessions.join(session.id, interaction.user.id)
-        await interaction.response.edit_message(embed=build_session_embed(updated), view=self.view)
+        await interaction.response.edit_message(
+            embed=build_session_embed(updated, self.bot.app_emojis), view=self.view
+        )
 
     async def leave(self, interaction: discord.Interaction) -> None:
         session = await self._session_of(interaction)
         updated = await self.sessions.leave(session.id, interaction.user.id)
         if updated is not None:
             await interaction.response.edit_message(
-                embed=build_session_embed(updated), view=self.view
+                embed=build_session_embed(updated, self.bot.app_emojis), view=self.view
             )
             return
         await interaction.response.send_message(
@@ -144,7 +146,11 @@ class Gaming(commands.Cog):
 
     @tasks.loop(minutes=1)
     async def expire_sessions(self) -> None:
-        expired = await self.sessions.expire(datetime.now(UTC), self._delete_card)
+        try:
+            expired = await self.sessions.expire(datetime.now(UTC), self._delete_card)
+        except Exception:
+            log.exception("Gaming session expiry failed, retrying at the next run")
+            return
         if expired:
             log.info("%d gaming sessions expired", expired)
 
@@ -183,7 +189,9 @@ class Gaming(commands.Cog):
         if message is None:
             return
         try:
-            await message.edit(embed=build_session_embed(session), view=self.view)
+            await message.edit(
+                embed=build_session_embed(session, self.bot.app_emojis), view=self.view
+            )
         except discord.NotFound:
             await self.sessions.delete(session.id)
 

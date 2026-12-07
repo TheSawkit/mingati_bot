@@ -139,12 +139,12 @@ def test_ai_provider_follows_llm_provider_setting() -> None:
     base = {"discord_token": "t", "discord_guild_id": 1, "llm_model": "m"}
 
     assert create_ai_provider(Settings(**base)) is None
-    gemini = create_ai_provider(Settings(**base, gemini_api_key="g"))
-    groq = create_ai_provider(Settings(**base, llm_provider="groq", groq_api_key="k"))
+    groq = create_ai_provider(Settings(**base, groq_api_key="k"))
+    gemini = create_ai_provider(Settings(**base, llm_provider="gemini", gemini_api_key="g"))
 
-    assert isinstance(gemini, OpenAICompatibleProvider) and gemini.name == "gemini"
     assert isinstance(groq, OpenAICompatibleProvider) and groq.name == "groq"
-    assert create_ai_provider(Settings(**{**base, "llm_model": ""}, gemini_api_key="g")) is None
+    assert isinstance(gemini, OpenAICompatibleProvider) and gemini.name == "gemini"
+    assert create_ai_provider(Settings(**{**base, "llm_model": ""}, groq_api_key="k")) is None
 
 
 def test_joke_provider_needs_a_token() -> None:

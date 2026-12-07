@@ -30,7 +30,6 @@ class Settings(BaseSettings):
     discord_guild_id: int
 
     channel_chat_id: int | None = None
-    channel_gaming_id: int | None = None
     channel_who_plays_id: int | None = None
     channel_free_games_id: int | None = None
 
@@ -40,15 +39,11 @@ class Settings(BaseSettings):
     role_staff_id: int | None = None
     role_moderator_id: int | None = None
 
-    llm_provider: Literal["gemini", "groq"] = "gemini"
+    llm_provider: Literal["gemini", "groq"] = "groq"
     llm_model: str = ""
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     blagues_api_token: SecretStr | None = None
-
-    tmdb_api_token: SecretStr | None = None
-    tmdb_language: str = "fr-BE"
-    tmdb_region: str = "BE"
 
     billy_mentions_enabled: bool = False
     welcome_enabled: bool = False

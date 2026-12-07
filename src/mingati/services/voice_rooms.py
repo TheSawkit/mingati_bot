@@ -18,6 +18,7 @@ SQLITE_TIMESTAMP = "%Y-%m-%dT%H:%M:%SZ"
 MAX_NAME_LENGTH = 100
 MAX_USER_LIMIT = 99
 RENAME_TIMEOUT_SECONDS = 10
+ROOM_DELETE_REASON = "Salon vocal temporaire"
 
 
 class OwnerAlreadyHasRoomError(Exception):
@@ -258,6 +259,8 @@ class VoiceRoomService:
             if existing and isinstance(channel, discord.VoiceChannel):
                 await self._grant_access(channel, guests)
                 return existing, False
+            if existing:
+                await self.store.delete(existing.channel_id)
 
             room, channel = await self._create_room(
                 owner, trigger, validate_name(name), guests, validate_limit(user_limit)
@@ -409,7 +412,15 @@ class VoiceRoomService:
     ) -> tuple[VoiceRoom, discord.VoiceChannel]:
         channel = await self._create_channel(trigger, name, [owner, *guests], user_limit)
         room = VoiceRoom(channel.id, owner.guild.id, owner.id, trigger.id)
-        await self.store.add(room)
+        try:
+            await self.store.add(room)
+        except BaseException:
+            log.error("Could not save room %s, removing it from Discord", channel.id)
+            try:
+                await channel.delete(reason=ROOM_DELETE_REASON)
+            except discord.HTTPException:
+                log.warning("Could not remove unsaved room %s", channel.id, exc_info=True)
+            raise
         log.info("Created temporary voice room %s for member %s", channel.id, owner.id)
         return room, channel
 
@@ -486,7 +497,7 @@ class VoiceRoomService:
 
     async def _delete(self, channel: discord.VoiceChannel) -> None:
         try:
-            await channel.delete(reason="Salon vocal temporaire")
+            await channel.delete(reason=ROOM_DELETE_REASON)
         except discord.NotFound:
             log.debug("Room %s was already gone", channel.id)
         await self.store.delete(channel.id)

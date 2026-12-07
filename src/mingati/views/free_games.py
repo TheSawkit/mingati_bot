@@ -24,6 +24,7 @@ PLATFORMS = {
     "gog": PlatformStyle("GOG", discord.Color(0x86328A), "gog"),
 }
 UNKNOWN_PLATFORM = PlatformStyle("Boutique", discord.Color.green(), "", "🎁")
+ANNOUNCEMENT_EMOJI = "🎮"
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +43,7 @@ def platform_label(source: str) -> str:
 
 
 def find_logo(emojis: Iterable[Any], style: PlatformStyle) -> Any | None:
-    """The server's custom emoji for this store, looked up by name (IDs never hardcoded)."""
+    """The custom emoji for this store, looked up by name (IDs never hardcoded)."""
     return next((emoji for emoji in emojis if emoji.name == style.emoji_name), None)
 
 
@@ -71,7 +72,9 @@ def build_announcement(game: FreeGame, logo: Any | None) -> Announcement:
         emoji=discord.PartialEmoji.from_str(icon),
     )
     view.add_item(claim)
-    content = f"{icon} Nouveau jeu gratuit sur **{style.label}** !"
+    content = f"{ANNOUNCEMENT_EMOJI} Nouveau jeu gratuit sur **{style.label}** !"
+    if logo:
+        content += f" {logo}"
     return Announcement(content=content, embed=embed, view=view)
 
 

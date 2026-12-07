@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 from collections.abc import Awaitable, Callable
@@ -122,6 +123,7 @@ class GamingSessionService:
 
     def __init__(self, database: Database) -> None:
         self.database = database
+        self.voice_opening = asyncio.Lock()
 
     async def create(self, new: NewSession, now: datetime) -> GamingSession:
         """Store a session with its host as first player; one running session per host."""
@@ -154,7 +156,7 @@ class GamingSessionService:
                 "INSERT INTO gaming_session_members (session_id, user_id) VALUES (?, ?)",
                 (session_id, new.host_id),
             )
-        return await self._require(session_id)
+        return await self.get(session_id)
 
     async def attach_message(self, session_id: int, message_id: int) -> None:
         await self.database.execute(
@@ -175,7 +177,7 @@ class GamingSessionService:
             "UPDATE gaming_sessions SET voice_channel_id = NULL WHERE voice_channel_id = ?",
             (channel_id,),
         )
-        return [await self._require(row["id"]) for row in rows]
+        return [await self.get(row["id"]) for row in rows]
 
     async def get_by_message(self, message_id: int) -> GamingSession:
         row = await self.database.fetch_one(
@@ -183,7 +185,7 @@ class GamingSessionService:
         )
         if row is None:
             raise UserFacingError("Cette session n'existe plus.")
-        return await self._require(row["id"])
+        return await self.get(row["id"])
 
     async def join(self, session_id: int, user_id: int) -> GamingSession:
         async with self.database.transaction() as connection:
@@ -206,7 +208,7 @@ class GamingSessionService:
                 "INSERT INTO gaming_session_members (session_id, user_id) VALUES (?, ?)",
                 (session_id, user_id),
             )
-        return await self._require(session_id)
+        return await self.get(session_id)
 
     async def leave(self, session_id: int, user_id: int) -> GamingSession | None:
         """Remove a player; returns None when the session became empty and was deleted."""
@@ -216,7 +218,7 @@ class GamingSessionService:
         )
         if not removed:
             raise UserFacingError("Tu ne fais pas partie de cette session.")
-        session = await self._require(session_id)
+        session = await self.get(session_id)
         if session.member_ids:
             return session
         await self.delete(session_id)
@@ -232,13 +234,13 @@ class GamingSessionService:
             " AND expires_at > ? ORDER BY starts_at",
             (guild_id, int(now.timestamp())),
         )
-        return [await self._require(row["id"]) for row in rows]
+        return [await self.get(row["id"]) for row in rows]
 
     async def list_expired(self, now: datetime) -> list[GamingSession]:
         rows = await self.database.fetch_all(
             "SELECT id FROM gaming_sessions WHERE expires_at <= ?", (int(now.timestamp()),)
         )
-        return [await self._require(row["id"]) for row in rows]
+        return [await self.get(row["id"]) for row in rows]
 
     async def expire(self, now: datetime, remove_card: CardRemover) -> int:
         """Remove each finished session after its card; a Discord failure keeps it for next run."""
@@ -266,11 +268,12 @@ class GamingSessionService:
         )
         changes = []
         for row in rows:
-            before = await self._require(row["id"])
+            before = await self.get(row["id"])
             changes.append((before, await self.leave(before.id, user_id)))
         return changes
 
-    async def _require(self, session_id: int | None) -> GamingSession:
+    async def get(self, session_id: int | None) -> GamingSession:
+        """The session and its players, or a user-facing error once it is gone."""
         row = await self.database.fetch_one(
             "SELECT * FROM gaming_sessions WHERE id = ?", (session_id,)
         )

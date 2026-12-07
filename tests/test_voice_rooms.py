@@ -1,5 +1,6 @@
 import asyncio
 import random
+import sqlite3
 from datetime import UTC, datetime, timedelta
 
 import discord
@@ -108,6 +109,40 @@ async def test_failed_move_deletes_the_fresh_room(service, guild, trigger) -> No
     channel = guild.created[0]
     assert channel.deleted
     assert await service.store.get(channel.id) is None
+
+
+async def test_room_that_cannot_be_saved_is_removed_from_discord(
+    service, guild, trigger, monkeypatch
+) -> None:
+    async def disk_full(room: VoiceRoom) -> None:
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(service.store, "add", disk_full)
+    member = guild.add_member("Alice")
+    member.connect_to(trigger)
+
+    with pytest.raises(sqlite3.OperationalError):
+        await service.on_trigger_join(member, trigger)
+
+    assert guild.created[0].deleted
+    assert member.voice.channel is trigger
+
+
+async def test_failed_cleanup_keeps_the_database_error_visible(
+    service, guild, trigger, monkeypatch, caplog
+) -> None:
+    async def disk_full_and_discord_down(room: VoiceRoom) -> None:
+        guild.created[-1].fail_delete = True
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(service.store, "add", disk_full_and_discord_down)
+    member = guild.add_member("Alice")
+    member.connect_to(trigger)
+
+    with pytest.raises(sqlite3.OperationalError):
+        await service.on_trigger_join(member, trigger)
+
+    assert any(record.levelname == "WARNING" and record.exc_info for record in caplog.records)
 
 
 async def test_room_copies_category_overwrites_without_manage_roles(
@@ -389,6 +424,19 @@ async def test_session_room_reuses_the_owner_room(service, guild, trigger) -> No
     assert reused == room
     assert channel.overwrites[guest].connect is True
     assert len(guild.created) == 1
+
+
+async def test_session_room_replaces_an_owner_room_deleted_while_offline(
+    service, guild, trigger
+) -> None:
+    owner = guild.add_member("Alice")
+    await service.store.add(VoiceRoom(999, guild.id, owner.id, trigger.id))
+
+    room, created = await service.open_session_room(owner, trigger, "🎮 Valorant", [], 4)
+
+    assert created
+    assert await service.store.get(999) is None
+    assert await service.store.get(room.channel_id) == room
 
 
 async def test_session_room_moves_an_owner_already_in_voice(service, guild, trigger) -> None:

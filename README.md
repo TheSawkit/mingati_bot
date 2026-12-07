@@ -1,7 +1,7 @@
 # Mingati Bot
 
 [![CI](https://github.com/TheSawkit/mingati_bot/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/TheSawkit/mingati_bot/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.12-blue)
+![Python](https://img.shields.io/badge/python-3.15-blue)
 ![discord.py](https://img.shields.io/badge/discord.py-2.7-5865F2)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -84,14 +84,14 @@ Remplis `.env` **avant** le premier lancement : sans `DISCORD_TOKEN`, le bot s'a
 
 | | |
 |---|---|
-| Langage | Python 3.12, [uv](https://docs.astral.sh/uv/) |
+| Langage | Python 3.15, [uv](https://docs.astral.sh/uv/) |
 | Discord | discord.py 2.7 (slash commands, boutons, modals) |
 | Données | SQLite (aiosqlite), migrations SQL versionnées |
 | IA | Groq (par défaut) ou Gemini, via leur API au format OpenAI |
 | Qualité | Ruff, pytest, CI GitHub Actions (tests + image Docker amd64/arm64), Dependabot |
 
 ```bash
-uv sync            # installe Python 3.12 et les dépendances exactes
+uv sync            # installe Python 3.15 et les dépendances exactes
 uv run pytest      # lance les tests
 uv run mingati     # lance le bot (avec un .env rempli)
 ```

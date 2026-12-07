@@ -47,7 +47,7 @@ def parse_limit(raw: str) -> int:
 
 
 class RenameModal(MingatiModal, title="Renommer le salon"):
-    new_name: discord.ui.TextInput["RenameModal"] = discord.ui.TextInput(
+    new_name: discord.ui.TextInput[RenameModal] = discord.ui.TextInput(
         label="Nouveau nom", max_length=MAX_NAME_LENGTH
     )
 
@@ -60,7 +60,7 @@ class RenameModal(MingatiModal, title="Renommer le salon"):
 
 
 class LimitModal(MingatiModal, title="Limite de places"):
-    places: discord.ui.TextInput["LimitModal"] = discord.ui.TextInput(
+    places: discord.ui.TextInput[LimitModal] = discord.ui.TextInput(
         label="Nombre de places (0 = illimité)", max_length=len(str(MAX_USER_LIMIT))
     )
 

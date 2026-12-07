@@ -24,7 +24,7 @@ def parse_blague(payload: dict[str, Any]) -> Joke:
         raise ProviderError("Unexpected Blagues API payload") from error
 
 
-def create_joke_provider(settings: Settings) -> "BlaguesApiProvider | None":
+def create_joke_provider(settings: Settings) -> BlaguesApiProvider | None:
     """blagues-api.fr when BLAGUES_API_TOKEN is set, otherwise None (AI and built-in fallbacks)."""
     return BlaguesApiProvider(settings.blagues_api_token) if settings.blagues_api_token else None
 

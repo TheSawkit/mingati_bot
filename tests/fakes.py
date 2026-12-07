@@ -28,13 +28,13 @@ class FakeCategory:
 
 @dataclass(eq=False)
 class FakeVoiceChannel:
-    guild: "FakeGuild"
+    guild: FakeGuild
     name: str
     category: FakeCategory | None = None
     overwrites: dict[Any, discord.PermissionOverwrite] = field(default_factory=dict)
     user_limit: int = 0
     bitrate: int = 64000
-    members: list["FakeMember"] = field(default_factory=list)
+    members: list[FakeMember] = field(default_factory=list)
     sent: list[dict[str, Any]] = field(default_factory=list)
     deleted: bool = False
     fail_delete: bool = False
@@ -70,7 +70,7 @@ class FakeVoiceChannel:
 
 @dataclass(eq=False)
 class FakeMember:
-    guild: "FakeGuild"
+    guild: FakeGuild
     display_name: str
     bot: bool = False
     voice: SimpleNamespace | None = None

@@ -16,7 +16,7 @@ Ce guide explique comment travailler sur le code : installer l'environnement, re
 
 ## Installer l'environnement
 
-Prérequis : [uv](https://docs.astral.sh/uv/getting-started/installation/). uv installe lui-même Python 3.12 et les versions exactes des dépendances figées dans `uv.lock`.
+Prérequis : [uv](https://docs.astral.sh/uv/getting-started/installation/). uv installe lui-même Python 3.15 et les versions exactes des dépendances figées dans `uv.lock`.
 
 ```bash
 git clone https://github.com/TheSawkit/mingati_bot.git
@@ -300,6 +300,13 @@ Avant d'ouvrir une pull request :
 
 **Si la CI échoue** : ouvre l'onglet *Actions* du dépôt, clique sur l'étape en rouge et relance la même commande en local. `uv sync --locked` en échec veut dire que `uv.lock` n'a pas été commité après un changement de dépendance.
 
-**Dependabot** (`.github/dependabot.yml`) ouvre chaque mois des pull requests vers `dev` qui mettent à jour les dépendances Python (`uv.lock`), les actions de la CI et l'image de base `python:3.12-slim` du `Dockerfile`. Cette image est épinglée par empreinte (`@sha256:…`) : chaque construction utilise exactement la même, et Dependabot y apporte les correctifs de sécurité sans changer de version de Python. Si la CI est verte, ces pull requests se fusionnent comme les autres.
+**Dependabot** (`.github/dependabot.yml`) ouvre chaque mois des pull requests vers `dev` qui mettent à jour les dépendances Python (`uv.lock`), les actions de la CI et l'image de base `python:3.15-slim` du `Dockerfile`. Cette image est épinglée par empreinte (`@sha256:…`) : chaque construction utilise exactement la même, et Dependabot y apporte les correctifs de sécurité sans changer de version de Python. Si la CI est verte, ces pull requests se fusionnent comme les autres.
+
+**Changer de version de Python** se fait à la main, une fois par an environ (une nouvelle version sort chaque octobre) :
+
+1. Vérifie que chaque dépendance compilée (`aiohttp`, `pydantic-core`, `yarl`…) publie des wheels pour la nouvelle version, sur Linux `x86_64` et `aarch64` (le Pi) : la page « Download files » de chaque paquet sur PyPI.
+2. Change la version dans `pyproject.toml` (`requires-python` et `target-version` de ruff) et dans les deux lignes `FROM` du `Dockerfile`, avec l'empreinte de la nouvelle image (`docker buildx imagetools inspect python:3.X-slim`).
+3. Lance `uv lock --upgrade`, puis `uv run ruff check --fix .` et les tests.
+4. Mets à jour la version citée dans le README et dans ce fichier.
 
 **Version** : `/bot status` affiche la `version` de `pyproject.toml`. Pour une nouvelle version, change-la (`fix` → 2.0.1, `feat` → 2.1.0, changement incompatible → 3.0.0), lance `uv lock`, et commite les deux fichiers avant la pull request vers `main`.

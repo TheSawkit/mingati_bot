@@ -35,7 +35,7 @@ class VoiceRoom:
     is_locked: bool = False
 
     @classmethod
-    def from_row(cls, row: aiosqlite.Row) -> "VoiceRoom":
+    def from_row(cls, row: aiosqlite.Row) -> VoiceRoom:
         return cls(
             channel_id=row["channel_id"],
             guild_id=row["guild_id"],

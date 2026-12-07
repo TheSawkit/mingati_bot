@@ -74,7 +74,7 @@ def describe_voice_triggers(trigger_ids: frozenset[int]) -> str:
 
 
 class BillyQuestionModal(MingatiModal, title="Demander à Billy"):
-    question: discord.ui.TextInput["BillyQuestionModal"] = discord.ui.TextInput(
+    question: discord.ui.TextInput[BillyQuestionModal] = discord.ui.TextInput(
         label="Ta question", style=discord.TextStyle.paragraph, max_length=MAX_QUESTION_LENGTH
     )
 
